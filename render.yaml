@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: surfaceguard-ai
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "7860"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: MALLOC_ARENA_MAX
+        value: "2"
+      - key: MODEL_NAMES
+        value: effnet_b3_unet
+      - key: WANDB_ENTITY
+        value: 24f1000427-iit-madras
+      - key: WANDB_PROJECT
+        value: SurfaceGuard AI
+      - key: AUTO_DOWNLOAD_WANDB
+        value: "true"
+      - key: WANDB_API_KEY
+        sync: false

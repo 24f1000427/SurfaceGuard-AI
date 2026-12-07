@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SurfaceGuard AI — Industrial Surface Defect Segmentation</title>
+  <style>
+    :root {
+      --bg: #0b111a;
+      --panel: #131c2a;
+      --panel-2: #192436;
+      --border: #25344d;
+      --text: #e6edf7;
+      --muted: #8fa3bf;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 20px 56px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      letter-spacing: -0.02em;
+    }
+    .brand p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+    .dot.ready { background: var(--ok); }
+    .dot.error { background: var(--err); }
+    .link-btn {
+      color: var(--text);
+      text-decoration: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+    }
+    .link-btn:hover { border-color: var(--accent); }
+
+    .alert {
+      display: none;
+      margin-bottom: 18px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.1);
+      color: #fde68a;
+      font-size: 0.88rem;
+    }
+    .alert.visible { display: block; }
+    .alert.error {
+      border-color: rgba(239, 68, 68, 0.5);
+      background: rgba(239, 68, 68, 0.12);
+      color: #fecaca;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 920px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 22px 14px;
+      text-align: center;
+      cursor: pointer;
+      background: var(--panel-2);
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.08);
+    }
+    .dropzone p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+    input[type="file"] { display: none; }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    button {
+      border: 0;
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary {
+      flex: 1;
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--accent); }
+
+    .control-group {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 0.86rem;
+    }
+    .switch-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .thr-grid {
+      display: grid;
+      grid-template-columns: 1fr 70px 72px;
+      gap: 6px;
+      align-items: center;
+      margin-top: 8px;
+      font-size: 0.8rem;
+    }
+    .thr-grid input[type="number"] {
+      width: 100%;
+      padding: 4px 6px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 6px;
+    }
+
+    .strip-box {
+      background: #070b11;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 14px;
+    }
+    .strip-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .strip-box img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 6px;
+      image-rendering: auto;
+    }
+    .placeholder {
+      height: 96px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      margin-top: 6px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge.hit { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+    .badge.clean { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+    pre {
+      background: #070b11;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      max-height: 240px;
+    }
+    details { margin-top: 14px; }
+    summary { cursor: pointer; color: var(--muted); font-size: 0.84rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>SurfaceGuard AI</h1>
+        <p>Industrial Steel Strip Surface Defect Segmentation (128 × 800 U-Net + 4-View TTA)</p>
+      </div>
+      <div class="status-row">
+        <div class="pill" id="statusPill">
+          <span class="dot" id="statusDot"></span>
+          <span id="statusText">Checking model status...</span>
+        </div>
+        <a class="link-btn" href="/docs" target="_blank" rel="noreferrer">API Docs (/docs)</a>
+        <a class="link-btn" href="/health" target="_blank" rel="noreferrer">Health</a>
+      </div>
+    </header>
+
+    <div id="alertBox" class="alert"></div>
+
+    <div class="grid">
+      <section class="card">
+        <h2>1. Upload Strip Image</h2>
+        <div class="dropzone" id="dropzone">
+          <strong id="fileLabel">Drop steel strip image here or click to browse</strong>
+          <p>PNG, JPEG, BMP, or TIFF (automatically resized to 800 × 128 grayscale)</p>
+          <input type="file" id="fileInput" accept="image/*" />
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-primary" id="predictBtn" disabled>Run Inspection</button>
+          <button class="btn-secondary" id="demoBtn" type="button">Demo Strip</button>
+        </div>
+
+        <div class="control-group">
+          <div class="switch-row">
+            <label for="ttaToggle">4-View Flip TTA (higher accuracy)</label>
+            <input type="checkbox" id="ttaToggle" checked />
+          </div>
+          <div class="switch-row">
+            <label for="alphaRange">Overlay Opacity (<span id="alphaVal">0.55</span>)</label>
+            <input type="range" id="alphaRange" min="0.15" max="0.95" step="0.05" value="0.55" />
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="switch-row" style="margin-bottom: 4px;">
+            <strong>Per-Class Calibration</strong>
+            <button class="btn-secondary" id="resetParamsBtn" type="button" style="padding: 3px 8px; font-size: 0.75rem;">Reset</button>
+          </div>
+          <div class="thr-grid" style="color: var(--muted); font-weight: 600;">
+            <span>Class</span><span>Thr</span><span>Min px</span>
+          </div>
+          <div id="paramsContainer"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>2. Inspection Results</h2>
+
+        <div class="strip-box">
+          <div class="strip-label">
+            <span>Original Grayscale Strip</span>
+            <span id="origMeta">—</span>
+          </div>
+          <div id="origWrap" class="placeholder">Select or generate a strip image to preview</div>
+        </div>
+
+        <div class="strip-box">
+          <div class="strip-label">
+            <span>Predicted Defect Overlay</span>
+            <a id="downloadOverlay" class="link-btn" style="display:none; padding: 2px 8px; font-size: 0.74rem;" download="surfaceguard_overlay.png">Download PNG</a>
+          </div>
+          <div id="overlayWrap" class="placeholder">Run inspection to view segmented defect masks</div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Defect Class</th>
+              <th>Status</th>
+              <th>Area (px)</th>
+              <th>Coverage</th>
+              <th>Regions</th>
+              <th>Max Prob</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody">
+            <tr><td colspan="6" style="color: var(--muted);">No prediction yet.</td></tr>
+          </tbody>
+        </table>
+
+        <details>
+          <summary>Raw JSON Response &amp; cURL Example</summary>
+          <pre id="jsonOut">{}</pre>
+          <pre>curl -X POST http://localhost:7860/api/predict -F "file=@strip.png" -F "tta=true"</pre>
+        </details>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const fileLabel = document.getElementById("fileLabel");
+    const predictBtn = document.getElementById("predictBtn");
+    const demoBtn = document.getElementById("demoBtn");
+    const ttaToggle = document.getElementById("ttaToggle");
+    const alphaRange = document.getElementById("alphaRange");
+    const alphaVal = document.getElementById("alphaVal");
+    const paramsContainer = document.getElementById("paramsContainer");
+    const resetParamsBtn = document.getElementById("resetParamsBtn");
+    const origWrap = document.getElementById("origWrap");
+    const overlayWrap = document.getElementById("overlayWrap");
+    const origMeta = document.getElementById("origMeta");
+    const resultsBody = document.getElementById("resultsBody");
+    const jsonOut = document.getElementById("jsonOut");
+    const alertBox = document.getElementById("alertBox");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const downloadOverlay = document.getElementById("downloadOverlay");
+
+    let selectedFile = null;
+    let defaultConfig = null;
+    let weightsReady = false;
+
+    function showAlert(msg, isError = false) {
+      if (!msg) {
+        alertBox.className = "alert";
+        alertBox.textContent = "";
+        return;
+      }
+      alertBox.className = isError ? "alert visible error" : "alert visible";
+      alertBox.textContent = msg;
+    }
+
+    function renderParams(cfg) {
+      paramsContainer.innerHTML = "";
+      for (const cls of cfg.classes) {
+        const [r, g, b] = cfg.colors_rgb[cls];
+        const p = cfg.default_params[cls];
+        const row = document.createElement("div");
+        row.className = "thr-grid";
+        row.innerHTML = `
+          <span title="${cfg.descriptions[cls]}">
+            <span class="swatch" style="background:rgb(${r},${g},${b})"></span>${cls}
+          </span>
+          <input type="number" step="0.01" min="0.01" max="0.99" value="${p.threshold}" data-cls="${cls}" data-field="threshold" />
+          <input type="number" step="1" min="0" value="${p.min_area}" data-cls="${cls}" data-field="min_area" />
+        `;
+        paramsContainer.appendChild(row);
+      }
+    }
+
+    async function loadConfig() {
+      try {
+        const res = await fetch("/api/config");
+        defaultConfig = await res.json();
+        ttaToggle.checked = Boolean(defaultConfig.use_tta_default);
+        renderParams(defaultConfig);
+        weightsReady = Boolean(defaultConfig.weights_loaded);
+        if (weightsReady) {
+          statusDot.className = "dot ready";
+          statusText.textContent = `Ready (${defaultConfig.models_configured.join(", ")})`;
+          showAlert("");
+        } else {
+          statusDot.className = "dot error";
+          statusText.textContent = "Weights Missing";
+          showAlert(defaultConfig.load_error || "Model checkpoints are not loaded yet.");
+        }
+      } catch (err) {
+        statusDot.className = "dot error";
+        statusText.textContent = "Offline";
+        showAlert("Failed to fetch /api/config: " + err.message, true);
+      }
+    }
+
+    function setFile(file) {
+      selectedFile = file;
+      fileLabel.textContent = file.name;
+      predictBtn.disabled = false;
+      const url = URL.createObjectURL(file);
+      origWrap.className = "";
+      origWrap.innerHTML = `<img src="${url}" alt="Original strip" />`;
+      origMeta.textContent = `${(file.size / 1024).toFixed(1)} KB`;
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) setFile(fileInput.files[0]);
+    });
+    alphaRange.addEventListener("input", () => {
+      alphaVal.textContent = Number(alphaRange.value).toFixed(2);
+    });
+    resetParamsBtn.addEventListener("click", () => {
+      if (defaultConfig) renderParams(defaultConfig);
+    });
+
+    demoBtn.addEventListener("click", () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 800;
+      canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+      const grad = ctx.createLinearGradient(0, 0, 800, 0);
+      grad.addColorStop(0, "#68707a");
+      grad.addColorStop(0.5, "#7e8792");
+      grad.addColorStop(1, "#626a73");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 800, 128);
+      // Subtle rolling lines + synthetic scratch & pitting marks
+      ctx.strokeStyle = "rgba(25,28,32,0.55)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(140, 52);
+      ctx.lineTo(420, 58);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(210,218,225,0.45)";
+      ctx.fillRect(540, 30, 85, 42);
+      canvas.toBlob((blob) => {
+        setFile(new File([blob], "synthetic_strip_demo.png", { type: "image/png" }));
+      }, "image/png");
+    });
+
+    function collectThresholds() {
+      const out = {};
+      paramsContainer.querySelectorAll("input").forEach((inp) => {
+        const cls = inp.dataset.cls;
+        const field = inp.dataset.field;
+        out[cls] = out[cls] || {};
+        out[cls][field] = Number(inp.value);
+      });
+      return JSON.stringify(out);
+    }
+
+    predictBtn.addEventListener("click", async () => {
+      if (!selectedFile) return;
+      predictBtn.disabled = true;
+      predictBtn.textContent = "Inspecting...";
+      showAlert("");
+
+      const form = new FormData();
+      form.append("file", selectedFile);
+      form.append("tta", String(ttaToggle.checked));
+      form.append("overlay_alpha", alphaRange.value);
+      form.append("thresholds_json", collectThresholds());
+      form.append("include_overlay_base64", "true");
+
+      try {
+        const res = await fetch("/api/predict", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || `Request failed (${res.status})`);
+        }
+        origMeta.textContent = `Original ${data.original_size.width}×${data.original_size.height} → Model ${data.model_canvas.width}×${data.model_canvas.height}`;
+        const overlaySrc = "data:image/png;base64," + data.overlay_png_base64;
+        overlayWrap.className = "";
+        overlayWrap.innerHTML = `<img src="${overlaySrc}" alt="Predicted defect overlay" />`;
+        downloadOverlay.href = overlaySrc;
+        downloadOverlay.style.display = "inline-block";
+
+        resultsBody.innerHTML = "";
+        for (const [cls, info] of Object.entries(data.classes)) {
+          const [r, g, b] = info.color_rgb;
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>
+              <span class="swatch" style="background:rgb(${r},${g},${b})"></span>
+              <strong>${cls}</strong><br/>
+              <span style="color:var(--muted); font-size:0.76rem;">${info.description}</span>
+            </td>
+            <td><span class="badge ${info.detected ? "hit" : "clean"}">${info.detected ? "DETECTED" : "CLEAN"}</span></td>
+            <td>${info.area_px.toLocaleString()}</td>
+            <td>${info.coverage_pct.toFixed(2)}%</td>
+            <td>${info.num_components}</td>
+            <td>${info.max_probability.toFixed(3)}</td>
+          `;
+          resultsBody.appendChild(tr);
+        }
+
+        const displayJson = { ...data, overlay_png_base64: `<${data.overlay_png_base64.length} base64 chars>` };
+        jsonOut.textContent = JSON.stringify(displayJson, null, 2);
+      } catch (err) {
+        showAlert(err.message, true);
+      } finally {
+        predictBtn.disabled = false;
+        predictBtn.textContent = "Run Inspection";
+      }
+    });
+
+    loadConfig();
+  </script>
+</body>
+</html>
